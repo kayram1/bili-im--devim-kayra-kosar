@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gol Arena — Penaltı Oyunu & Skor Tablosu</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f6f9;
+      color: #0f172a;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #dde6ee;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: #475569;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #e6f7ef;
+      color: #065f46;
+    }
+    .sound-btn {
+      border: 1px solid #dde6ee;
+      background: #fff;
+      color: #0f172a;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    main {
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+    }
+    .hidden { display: none !important; }
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .stats {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .stat small {
+      display: block;
+      font-size: 0.78rem;
+      color: #475569;
+      font-weight: 600;
+    }
+    .stat strong {
+      font-size: 1.4rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn {
+      border: 0;
+      background: #059669;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #047857; }
+    .btn-ghost {
+      border: 1px solid #dde6ee;
+      background: #fff;
+      color: #0f172a;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #38bdf8;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .overlay-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+    }
+    .overlay-box h2 { margin: 0 0 8px; font-size: 1.6rem; }
+    .overlay-box p { margin: 0 0 18px; color: #475569; }
+    .hint {
+      margin: 10px 0 0;
+      font-size: 0.9rem;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+    .kpi small { color: #475569; font-weight: 600; }
+    .kpi strong { display: block; font-size: 1.8rem; margin-top: 4px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .empty { text-align: center; padding: 28px 16px; color: #475569; }
+    .guide-list { list-style: none; padding: 0; margin: 12px 0 0; }
+    .guide-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .guide-list li:last-child { border-bottom: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Gol Arena</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" id="tabGame" type="button">Penaltı Oyunu</button>
+      <button class="tab-btn" id="tabScores" type="button">Skor Tablosu</button>
+    </nav>
+    <button class="sound-btn" id="soundBtn" type="button">Ses Açık</button>
+  </header>
+
+  <main>
+    <!-- 1. SEKME: PENALTI OYUNU -->
+    <section id="panelGame">
+      <div class="card">
+        <div class="hud">
+          <div class="stats">
+            <div class="stat"><small>Puan</small><strong id="hudScore" style="color:#059669">0</strong></div>
+            <div class="stat"><small>Gol / Şut</small><strong id="hudGoals">0 / 0</strong></div>
+            <div class="stat"><small>Seri</small><strong id="hudStreak" style="color:#d97706">x0</strong></div>
+            <div class="stat"><small>Kalan</small><strong id="hudLeft">5</strong></div>
+            <div class="stat"><small>Rekor</small><strong id="hudBest">0</strong></div>
+          </div>
+          <button class="btn-ghost" id="restartBtn" type="button">Yeniden Başlat</button>
+        </div>
+
+        <div class="stage">
+          <canvas id="pitch" width="960" height="600"></canvas>
+
+          <div class="overlay" id="startOverlay">
+            <div class="overlay-box">
+              <h2>Sahaya Çık, Golü At!</h2>
+              <p>5 penaltı atışında kaleye tıkla veya dokun, üst köşedeki altın hedefi vurup ekstra puan kazan.</p>
+              <button class="btn" id="startBtn" type="button">Oyuna Başla</button>
+            </div>
+          </div>
+
+          <div class="overlay hidden" id="endOverlay">
+            <div class="overlay-box">
+              <h2>Maç Bitti!</h2>
+              <p id="endSummary">Puan: 0 · Gol: 0/5</p>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+                <button class="btn" id="againBtn" type="button">Tekrar Oyna</button>
+                <button class="btn-ghost" id="toScoresBtn" type="button">Skor Tablosu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint">
+          <span id="feedback">Hazır olduğunda oyuna başla!</span>
+          <span>Tıkla / Dokun: Şut · Oklar + Boşluk: Klavye</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SEKME: SKOR TABLOSU & REHBER -->
+    <section id="panelScores" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi"><small>Toplam Maç</small><strong id="stMatches">0</strong></div>
+        <div class="kpi"><small>Toplam Gol</small><strong id="stGoals" style="color:#059669">0</strong></div>
+        <div class="kpi"><small>En Yüksek Skor</small><strong id="stBest" style="color:#d97706">0</strong></div>
+        <div class="kpi"><small>İsabet Oranı</small><strong id="stAcc" style="color:#0284c7">%0</strong></div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <h3 style="margin:0 0 6px">Puan Sistemi</h3>
+        <ul class="guide-list">
+          <li><span>Orta bölge golü</span><strong>100 puan</strong></li>
+          <li><span>Yan köşe golü</span><strong>150 puan</strong></li>
+          <li><span>Altın hedef (90+ çatal) bonusu</span><strong>+200 puan</strong></li>
+          <li><span>Seri bonusu (üst üste goller)</span><strong>+50 × seri</strong></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0">Son Maçlar</h3>
+          <button class="btn-ghost" id="clearBtn" type="button">Kayıtları Temizle</button>
+        </div>
+        <div id="historyWrap" class="hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th class="num">Puan</th>
+                <th class="num">Gol / Şut</th>
+                <th class="num">İsabet</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+        <div id="historyEmpty" class="empty">
+          Henüz kayıtlı maç yok. İlk penaltı serini oyna!
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const KEY = 'gol_arena_simple_v1';
+      const load = () => {
+        try {
+          return Object.assign({ best: 0, matches: 0, goals: 0, shots: 0, sound: true, history: [] }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+        } catch {
+          return { best: 0, matches: 0, goals: 0, shots: 0, sound: true, history: [] };
+        }
+      };
+      let store = load();
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+
+      // Ses efektleri
+      let ac = null;
+      const tone = (f1, f2, dur, type, vol, delay = 0) => {
+        if (!store.sound) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!ac) ac = new AC();
+        if (ac.state === 'suspended') ac.resume().catch(() => {});
+        const t = ac.currentTime + delay;
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(f1, t);
+        o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      };
+
+      // Sekmeler
+      const tabGame = document.getElementById('tabGame');
+      const tabScores = document.getElementById('tabScores');
+      const panelGame = document.getElementById('panelGame');
+      const panelScores = document.getElementById('panelScores');
+      const soundBtn = document.getElementById('soundBtn');
+
+      const showTab = (which) => {
+        const isG = which === 'game';
+        tabGame.classList.toggle('active', isG);
+        tabScores.classList.toggle('active', !isG);
+        panelGame.classList.toggle('hidden', !isG);
+        panelScores.classList.toggle('hidden', isG);
+        if (!isG) renderScores();
+      };
+      tabGame.onclick = () => showTab('game');
+      tabScores.onclick = () => showTab('scores');
+      document.getElementById('toScoresBtn').onclick = () => showTab('scores');
+      soundBtn.onclick = () => {
+        store.sound = !store.sound;
+        save();
+        soundBtn.textContent = store.sound ? 'Ses Açık' : 'Ses Kapalı';
+      };
+      soundBtn.textContent = store.sound ? 'Ses Açık' : 'Ses Kapalı';
+
+      // Oyun değişkenleri
+      const canvas = document.getElementById('pitch');
+      const ctx = canvas.getContext('2d');
+      const W = 960, H = 600;
+      const GOAL = { left: 220, right: 740, top: 155, bottom: 332, w: 520, h: 177 };
+      const BALL0 = { x: 480, y: 510, r: 24 };
+
+      let state = 'title'; // title | aim | shot | result | over
+      let score = 0, goals = 0, shots = 0, streak = 0;
+      let aim = { x: 480, y: 230, active: false };
+      let ball = { x: BALL0.x, y: BALL0.y, r: BALL0.r, tx: 480, ty: 230, t: 0, rot: 0, outcome: null };
+      let keeper = { x: 480, y: 294, sx: 480, tx: 480, ty: 294, dir: 0, p: 0, dive: false, phase: 0 };
+      let target = { x: 272, y: 202, r: 26, show: true };
+      let msg = { text: '', sub: '', color: '#059669', t: 0 };
+      let confetti = [];
+      let wait = 0, clk = 0;
+
+      const hud = () => {
+        document.getElementById('hudScore').textContent = score;
+        document.getElementById('hudGoals').textContent = `${goals} / ${shots}`;
+        document.getElementById('hudStreak').textContent = `x${streak}`;
+        document.getElementById('hudLeft').textContent = Math.max(0, 5 - shots);
+        document.getElementById('hudBest').textContent = store.best;
+      };
+
+      const resetRound = () => {
+        ball = { x: BALL0.x, y: BALL0.y, r: BALL0.r, tx: 480, ty: 230, t: 0, rot: 0, outcome: null };
+        keeper.dive = false; keeper.p = 0; keeper.dir = 0; keeper.y = 294;
+        target.x = Math.random() < 0.5 ? GOAL.left + 52 : GOAL.right - 52;
+        target.y = GOAL.top + 48;
+        target.show = true;
+      };
+
+      const startGame = () => {
+        score = 0; goals = 0; shots = 0; streak = 0; confetti = []; msg.t = 0;
+        resetRound();
+        state = 'aim';
+        document.getElementById('startOverlay').classList.add('hidden');
+        document.getElementById('endOverlay').classList.add('hidden');
+        document.getElementById('feedback').textContent = 'Kaleye tıkla veya dokunarak şut çek!';
+        tone(1900, 1850, 0.14, 'sine', 0.08);
+        hud();
+      };
+
+      const finishGame = () => {
+        state = 'over';
+        if (score > store.best) store.best = score;
+        store.matches += 1;
+        store.goals += goals;
+        store.shots += shots;
+        store.history.unshift({ date: new Date().toISOString(), score, goals, shots });
+        if (store.history.length > 15) store.history.length = 15;
+        save(); hud();
+        document.getElementById('endSummary').textContent = `Puan: ${score} · Gol: ${goals} / ${shots}`;
+        document.getElementById('endOverlay').classList.remove('hidden');
+        tone(1950, 1900, 0.18, 'sine', 0.08);
+      };
+
+      document.getElementById('startBtn').onclick = startGame;
+      document.getElementById('againBtn').onclick = startGame;
+      document.getElementById('restartBtn').onclick = startGame;
+
+      const burst = (x, y, gold) => {
+        const cols = gold ? ['#f59e0b', '#fbbf24', '#10b981', '#fff'] : ['#10b981', '#38bdf8', '#f59e0b', '#ef4444'];
+        for (let i = 0; i < 36; i++) {
+          const a = Math.random() * Math.PI * 2, s = 120 + Math.random() * 240;
+          confetti.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 100, c: cols[i % cols.length], life: 1 });
+        }
+      };
+
+      const shoot = (tx, ty) => {
+        if (state !== 'aim') return;
+        state = 'shot'; shots += 1;
+        ball.tx = Math.max(130, Math.min(830, tx));
+        ball.ty = Math.max(100, Math.min(GOAL.bottom + 4, ty));
+        ball.t = 0;
+        const side = ball.tx < 420 ? -1 : ball.tx > 540 ? 1 : 0;
+        const diveDir = Math.random() < 0.5 ? side : [-1, 0, 1].filter(d => d !== side)[Math.floor(Math.random() * 2)];
+        keeper.sx = keeper.x; keeper.dir = diveDir; keeper.dive = true; keeper.p = 0;
+        keeper.tx = diveDir === 0 ? 480 : 480 + diveDir * (145 + Math.random() * 55);
+        keeper.ty = 265 + Math.random() * 35;
+        tone(150, 48, 0.14, 'triangle', 0.25);
+        hud();
+      };
+
+      const judge = () => {
+        const { tx, ty } = ball;
+        state = 'result'; wait = 1.05;
+        if (tx < GOAL.left - 12 || tx > GOAL.right + 12 || ty < GOAL.top - 12) {
+          streak = 0; ball.outcome = 'miss';
+          msg = { text: 'AUT!', sub: 'Top dışarı gitti', color: '#dc2626', t: 1 };
+          tone(220, 130, 0.22, 'sine', 0.12);
+        } else if (Math.abs(tx - keeper.x) < 62 && Math.abs(ty - keeper.y) < 58) {
+          streak = 0; ball.outcome = 'save';
+          msg = { text: 'KURTARIŞ!', sub: 'Kaleci uzandı', color: '#dc2626', t: 1 };
+          tone(200, 100, 0.18, 'sawtooth', 0.1);
+        } else {
+          const hitCorner = target.show && Math.hypot(tx - target.x, ty - target.y) < target.r + 20;
+          const base = (tx < GOAL.left + 120 || tx > GOAL.right - 120) ? 150 : 100;
+          streak += 1; goals += 1;
+          const pts = base + (hitCorner ? 200 : 0) + (streak >= 2 ? 50 * (streak - 1) : 0);
+          score += pts; ball.outcome = 'goal';
+          msg = { text: hitCorner ? 'ÇATAL! +200' : 'GOL!', sub: `+${pts} puan`, color: hitCorner ? '#d97706' : '#059669', t: 1 };
+          burst(tx, ty, hitCorner);
+          tone(392, 392, 0.14, 'triangle', 0.15, 0);
+          tone(523, 523, 0.18, 'triangle', 0.16, 0.09);
+          tone(659, 784, 0.26, 'triangle', 0.18, 0.18);
+        }
+        document.getElementById('feedback').textContent = `${msg.text} — ${msg.sub}`;
+        hud();
+      };
+
+      const getPt = (e) => {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+      };
+      canvas.addEventListener('pointermove', (e) => { const p = getPt(e); aim.x = p.x; aim.y = p.y; aim.active = true; });
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'aim') return;
+        const p = getPt(e); aim.x = p.x; aim.y = p.y; shoot(p.x, p.y);
+      });
+      window.addEventListener('keydown', (e) => {
+        if (panelGame.classList.contains('hidden')) return;
+        if (state !== 'aim') return;
+        if (e.key === 'ArrowLeft') aim.x = Math.max(160, aim.x - 28);
+        else if (e.key === 'ArrowRight') aim.x = Math.min(800, aim.x + 28);
+        else if (e.key === 'ArrowUp') aim.y = Math.max(120, aim.y - 28);
+        else if (e.key === 'ArrowDown') aim.y = Math.min(GOAL.bottom, aim.y + 28);
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); shoot(aim.x, aim.y); }
+        aim.active = true;
+      });
+
+      const draw = () => {
+        // Gökyüzü ve tribün
+        const sky = ctx.createLinearGradient(0, 0, 0, 290);
+        sky.addColorStop(0, '#0ea5e9'); sky.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 290);
+        ctx.fillStyle = '#1e3a5f'; ctx.fillRect(0, 185, W, 105);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 276, 320, 16);
+        ctx.fillStyle = '#059669'; ctx.fillRect(320, 276, 320, 16);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(640, 276, 320, 16);
+
+        // Çim saha
+        for (let i = 0; i < 8; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#16a34a' : '#15803d';
+          ctx.fillRect(0, 290 + i * 39, W, 40);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, GOAL.bottom); ctx.lineTo(W, GOAL.bottom); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(190, GOAL.bottom); ctx.lineTo(95, 490); ctx.lineTo(865, 490); ctx.lineTo(770, GOAL.bottom); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(480, 512, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Kale ağı
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(GOAL.left, GOAL.top, GOAL.w, GOAL.h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.4;
+        for (let x = GOAL.left; x <= GOAL.right; x += 26) { ctx.beginPath(); ctx.moveTo(x, GOAL.top); ctx.lineTo(x, GOAL.bottom); ctx.stroke(); }
+        for (let y = GOAL.top; y <= GOAL.bottom; y += 22) { ctx.beginPath(); ctx.moveTo(GOAL.left, y); ctx.lineTo(GOAL.right, y); ctx.stroke(); }
+
+        // 90+ altın hedef
+        if (target.show && state !== 'over') {
+          ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(target.x, target.y, target.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(target.x, target.y, target.r * 0.68, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(target.x, target.y, target.r * 0.44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('90+', target.x, target.y + 1);
+        }
+
+        // Nişan halkası
+        if (state === 'aim' && aim.active) {
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(aim.x, aim.y, 18, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(aim.x, aim.y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Kaleci
+        ctx.save();
+        ctx.translate(keeper.x, keeper.y);
+        ctx.rotate(keeper.dive ? keeper.dir * Math.min(1, keeper.p * 1.3) * 0.95 : 0);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(-20, -4, 40, 18);
+        ctx.fillRect(-16, 12, 11, 24); ctx.fillRect(5, 12, 11, 24);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(-22, -32, 44, 32);
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-20, -22); ctx.lineTo(-44, -36); ctx.moveTo(20, -22); ctx.lineTo(44, -36); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#059669'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-44, -36, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(44, -36, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -46, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.font = '800 16px system-ui'; ctx.textAlign = 'center'; ctx.fillText('1', 0, -14);
+        ctx.restore();
+
+        // Kale direkleri
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 16; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(GOAL.left, GOAL.bottom); ctx.lineTo(GOAL.left, GOAL.top); ctx.lineTo(GOAL.right, GOAL.top); ctx.lineTo(GOAL.right, GOAL.bottom); ctx.stroke();
+
+        // Top
+        ctx.fillStyle = 'rgba(15,23,42,0.28)';
+        ctx.beginPath(); ctx.ellipse(ball.x, ball.y + ball.r * 0.85, ball.r * 0.9, ball.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.rot);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, 0, ball.r * 0.36, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // Konfeti
+        for (const p of confetti) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.c;
+          ctx.fillRect(p.x, p.y, 7, 7);
+        }
+        ctx.globalAlpha = 1;
+
+        // Sonuç yazısı
+        if (msg.t > 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.95)';
+          ctx.beginPath(); ctx.roundRect(W / 2 - 135, 76, 270, 68, 14); ctx.fill();
+          ctx.fillStyle = msg.color; ctx.font = '800 30px system-ui'; ctx.textAlign = 'center';
+          ctx.fillText(msg.text, W / 2, 106);
+          ctx.fillStyle = '#334155'; ctx.font = '700 14px system-ui';
+          ctx.fillText(msg.sub, W / 2, 130);
+        }
+      };
+
+      const renderScores = () => {
+        document.getElementById('stMatches').textContent = store.matches;
+        document.getElementById('stGoals').textContent = store.goals;
+        document.getElementById('stBest').textContent = store.best;
+        document.getElementById('stAcc').textContent = `%${store.shots ? Math.round((store.goals / store.shots) * 100) : 0}`;
+        const has = store.history.length > 0;
+        document.getElementById('historyWrap').classList.toggle('hidden', !has);
+        document.getElementById('historyEmpty').classList.toggle('hidden', has);
+        const body = document.getElementById('historyBody');
+        body.innerHTML = '';
+        store.history.forEach((h) => {
+          const tr = document.createElement('tr');
+          const d = new Date(h.date).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          const acc = h.shots ? Math.round((h.goals / h.shots) * 100) : 0;
+          tr.innerHTML = `<td>${d}</td><td class="num"><strong>${h.score}</strong></td><td class="num">${h.goals} / ${h.shots}</td><td class="num">%${acc}</td>`;
+          body.appendChild(tr);
+        });
+      };
+
+      document.getElementById('clearBtn').onclick = () => {
+        const s = store.sound;
+        store = { best: 0, matches: 0, goals: 0, shots: 0, sound: s, history: [] };
+        save(); hud(); renderScores();
+      };
+
+      let last = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now; clk += dt;
+        if (!keeper.dive) { keeper.phase += dt * 2.2; keeper.x = 480 + Math.sin(keeper.phase) * 60; }
+        else { keeper.p = Math.min(1, keeper.p + dt * 3.8); keeper.x = keeper.sx + (keeper.tx - keeper.sx) * keeper.p; keeper.y = 294 + (keeper.ty - 294) * keeper.p; }
+        if (state === 'shot') {
+          ball.t = Math.min(1, ball.t + dt * 2.3);
+          ball.x = BALL0.x + (ball.tx - BALL0.x) * ball.t;
+          ball.y = BALL0.y + (ball.ty - BALL0.y) * ball.t - Math.sin(ball.t * Math.PI) * 55;
+          ball.r = BALL0.r + (13 - BALL0.r) * ball.t;
+          ball.rot += dt * 10;
+          if (ball.t >= 1) judge();
+        } else if (state === 'result') {
+          wait -= dt;
+          if (wait <= 0) { if (shots >= 5) finishGame(); else { resetRound(); state = 'aim'; hud(); } }
+        }
+        if (msg.t > 0) msg.t = Math.max(0, msg.t - dt);
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const p = confetti[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 380 * dt; p.life -= dt;
+          if (p.life <= 0) confetti.splice(i, 1);
+        }
+        if (!panelGame.classList.contains('hidden')) draw();
+        requestAnimationFrame(loop);
+      };
+      hud(); renderScores(); requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
